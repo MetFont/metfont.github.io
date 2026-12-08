@@ -1,8 +1,11 @@
-# VitePress build output
-site/.vitepress/dist/
-site/.vitepress/cache/
+# Astro build output & cache
+site/dist/
+site/.astro/
+dist/
+.astro/
 
 # Node dependencies
+site/node_modules/
 node_modules/
 
 # macOS

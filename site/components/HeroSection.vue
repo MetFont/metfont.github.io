@@ -158,7 +158,7 @@ h1.heading-display {
   object-fit: contain;
   opacity: 0.6;
   filter: grayscale(20%);
-  //transition: opacity 0.2s ease, filter 0.2s ease;
+  /* transition: opacity 0.2s ease, filter 0.2s ease; */
 }
 
 .hero-partner-logo:hover {

@@ -1,0 +1,12 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import MetFontApp from '../components/MetFontApp.vue';
+---
+
+<BaseLayout
+  title="MetFont"
+  description="541 WMO and ICAO meteorological symbols as an open-source font. Browse, search, and download every glyph. Accurate symbols for accurate weather."
+  canonicalPath="/"
+>
+  <MetFontApp client:load />
+</BaseLayout>
