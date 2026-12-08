@@ -1,13 +1,12 @@
 # MetFont Website
 
-Public website for [MetFont](https://github.com/MetFont/metfont) — 541 WMO/ICAO meteorological symbols as a Unicode font.
+Public website for [MetFont](https://github.com/MetFont/metfont) — 541 WMO/ICAO meteorological symbols as an open-source font.
 
-Live site: https://metfont.github.io
+Live site: https://www.metfont.org (https://metfont.github.io)
 
 ## Architecture
 
-The website is decoupled from the font build. The font repo produces versioned
-releases; the website downloads and serves them at CI time.
+The website is built with **Astro 7** (static output) + **Vite 8** + **Vue islands** (`@astrojs/vue`) + **Tailwind CSS 4** (`@tailwindcss/vite`). It is decoupled from the font build: the font repo produces versioned releases; the website downloads and serves them at CI time.
 
 ### Release and Deploy Flow
 
@@ -26,9 +25,10 @@ graph TD
         H --> I["Download releases/latest"]
         H --> J["Fetch all releases\n-> releases.json"]
         I --> K["Extract fonts + metadata.json\n-> site/public/"]
-        K --> L["VitePress build"]
+        K --> L["Astro build (site/dist/)"]
         J --> L
-        L --> M["Deploy GitHub Pages\nmetfont.github.io"]
+        L --> T["Acceptance tests\n(tests/acceptance/run.mjs)"]
+        T --> M["Deploy GitHub Pages\nwww.metfont.org"]
     end
 
     F -.->|"GitHub API"| I
@@ -55,33 +55,47 @@ graph TD
 3. Push to main — CI builds fonts and creates a GitHub Release automatically
 4. Trigger a website rebuild: `gh workflow run site.yml --repo MetFont/metfont.github.io`
 
-The website CI downloads the latest release from the font repo, extracts fonts and metadata, fetches the full release history, then builds and deploys.
+The website CI downloads the latest release from the font repo, extracts fonts and metadata, fetches the full release history, builds the Astro site, runs acceptance tests, and deploys.
 
 ## Structure
 
 ```
-site/               VitePress application
-  components/       Vue components (UI sections and detail views)
-  .vitepress/       VitePress configuration and theme overrides
-    theme/          Custom theme (Layout.vue, CSS overrides)
-    styles.css      Global CSS with design tokens (dark/light themes)
-  public/           Static assets served as-is (logos, favicons, fonts)
-  index.md          VitePress entry page
-  package.json      VitePress dependencies
+site/               Astro 7 + Vue + Tailwind 4 application
+  astro.config.mjs  Astro configuration (static output, Vue, Sitemap, Tailwind Vite)
+  components/       Vue UI sections and detail views
+  src/
+    components/     MetFontApp.vue (root Vue island)
+    content/        Typed Markdown content collections (pages/)
+    content.config.ts Content collection schema (astro/loaders + astro/zod)
+    layouts/        BaseLayout.astro (SEO, favicons, zero-FOUC theme script)
+    pages/          Astro routes (index.astro, 404.astro)
+    styles/         global.css (Tailwind 4 + design tokens for dark/light themes)
+  public/           Static assets served as-is (CNAME, logos, favicons, fonts)
+  package.json      Astro, Vue, and Tailwind 4 dependencies
+
+tests/
+  acceptance/
+    run.mjs         Build and output acceptance test suite
 
 .github/workflows/
-  site.yml          GitHub Actions: download font release -> build -> deploy to GitHub Pages
+  site.yml          GitHub Actions: download font release -> build -> test -> deploy
 ```
 
-## Build
+## Build & Test
 
 The site downloads the pre-built font package (fonts + `metadata.json`) from the [MetFont releases](https://github.com/MetFont/metfont/releases/latest) at CI time. No font build tooling is needed locally.
 
 ```bash
 cd site
 npm install
-npm run build   # builds into site/.vitepress/dist/
+npm run build   # builds into site/dist/
 npm run dev     # dev server with hot reload
+```
+
+Run acceptance tests from the repository root:
+
+```bash
+SKIP_BUILD=1 node tests/acceptance/run.mjs
 ```
 
 For local development, you can manually download the font package and extract it to `site/public/`:
@@ -102,4 +116,4 @@ Fonts and `metadata.json` are downloaded from `releases/latest` during CI and pl
 
 ## Theme
 
-The site uses a custom VitePress theme with CSS design tokens for dark/light mode. The font (MetFont) is loaded via `@font-face` pointing to `/MetFont-glyf.woff2`.
+The site uses CSS design tokens (`:root` dark default, `:root.light` light mode) in `site/src/styles/global.css` with an inline `<head>` script in `BaseLayout.astro` for zero-FOUC theme initialization. The font (`MetFont`) is loaded via `@font-face` pointing to `/MetFont-glyf.woff2`.
