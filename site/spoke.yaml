@@ -1,0 +1,5 @@
+id: metfont
+name: MetFont
+base: https://www.metfont.org
+contentDir: src/pages/blog
+outDir: dist/news-data

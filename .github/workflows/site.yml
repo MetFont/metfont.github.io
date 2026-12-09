@@ -49,7 +49,7 @@ jobs:
         run: cd site && npm ci
 
       - name: Build site
-        run: cd site && npm run build
+        run: cd site && npm run build && test -f dist/news-data/newsml.xml
 
       - name: Run acceptance tests
         run: SKIP_BUILD=1 node tests/acceptance/run.mjs
