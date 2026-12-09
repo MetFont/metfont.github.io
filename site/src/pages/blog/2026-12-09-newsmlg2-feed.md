@@ -1,14 +1,15 @@
 ---
 layout: ../../layouts/BlogPostLayout.astro
-title: "MetFont Adds News Section and NewsML-G2 Feed"
 date: 2026-12-09
-description: "MetFont now publishes news posts and emits a static NewsML-G2 feed at /news-data/newsml.xml for ingestion by the Ribose network hub."
 authors:
   - MetFont Team
+
+title: "MetFont: a toolchain for building fonts"
+description: "Build and maintain fonts with a reproducible toolchain — from sources to shipping files."
 ---
 
-The MetFont website now includes a dated news section at [/blog/](/blog/) alongside the symbol browser and font downloads.
+MetFont is a toolchain for building and maintaining fonts: reproducible builds from font sources, maintained as data and code rather than binary artisanry.
 
-Each build of the site emits a static NewsML-G2 feed at [/news-data/newsml.xml](/news-data/newsml.xml) using the `newsmlg2` package, together with per-article packages under `/news-data/articles/`. The Ribose network hub ingests this feed at build time and republishes articles with canonical links pointing back to `https://www.metfont.org/blog/`.
+This site documents the toolchain and publishes project news; the migration of the site itself onto the network-standard stack is part of the same open-source working method.
 
-MetFont provides 541 WMO, ICAO, and OGC meteorological symbols as an open-source font, and future updates and release notes will be published here.
+MetFont is developed under the [MetFont organization](https://github.com/MetFont).
