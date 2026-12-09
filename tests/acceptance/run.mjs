@@ -3,6 +3,7 @@
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { execFileSync, spawnSync } from 'node:child_process'
 
 const ROOT_DIR = process.cwd()
@@ -157,15 +158,19 @@ function startStaticServer() {
 async function runBuildCheck() {
   if (skipBuild) {
     DIST_DIR = resolveDistDir()
-    if (fs.existsSync(DIST_DIR)) {
-      recordPass(
-        'build',
-        `skipped (--no-build / SKIP_BUILD=1), reusing ${path.relative(ROOT_DIR, DIST_DIR)}`
-      )
-      return true
+    if (!fs.existsSync(DIST_DIR)) {
+      recordFail('build', 'skipped build requested, but neither site/dist nor site/.vitepress/dist exists')
+      return false
     }
-    recordFail('build', 'skipped build requested, but neither site/dist nor site/.vitepress/dist exists')
-    return false
+    if (!fs.existsSync(path.join(DIST_DIR, 'news-data', 'newsml.xml'))) {
+      recordFail('build', `missing emitted ${path.relative(ROOT_DIR, path.join(DIST_DIR, 'news-data', 'newsml.xml'))}`)
+      return false
+    }
+    recordPass(
+      'build',
+      `skipped (--no-build / SKIP_BUILD=1), reusing ${path.relative(ROOT_DIR, DIST_DIR)}`
+    )
+    return true
   }
 
   const result = spawnSync('npm', ['run', 'build'], {
@@ -178,6 +183,10 @@ async function runBuildCheck() {
   DIST_DIR = resolveDistDir()
 
   if (result.status === 0 && fs.existsSync(DIST_DIR)) {
+    if (!fs.existsSync(path.join(DIST_DIR, 'news-data', 'newsml.xml'))) {
+      recordFail('build', `npm run build succeeded but ${path.relative(ROOT_DIR, path.join(DIST_DIR, 'news-data', 'newsml.xml'))} is missing`)
+      return false
+    }
     recordPass('build', `npm run build succeeded (${path.relative(ROOT_DIR, DIST_DIR)})`)
     return true
   }
@@ -349,6 +358,130 @@ function runGitTrackedBuildCheck() {
   }
 }
 
+async function runNewsmlChecks(baseUrl) {
+  const postsDir = path.join(SITE_DIR, 'src', 'pages', 'blog')
+  const newsDataDir = path.join(DIST_DIR, 'news-data')
+  const baseOrigin = 'https://www.metfont.org'
+  const datedPostRe = /^(\d{4}-\d{2}-\d{2})-(.+)\.(md|adoc)$/
+
+  try {
+    const newsmlg2Entry = path.join(SITE_DIR, 'node_modules', 'newsmlg2', 'dist', 'index.js')
+    const { validateOutput } = await import(pathToFileURL(newsmlg2Entry).href)
+
+    // 1. validateOutput returns []
+    const errors = validateOutput(newsDataDir)
+    if (errors.length === 0) {
+      recordPass('newsml: validateOutput', '0 errors')
+    } else {
+      recordFail('newsml: validateOutput', errors.join('; '))
+    }
+
+    // 2. At least one dated post exists, with one article package and one <newsItem> per post
+    const posts = fs.existsSync(postsDir)
+      ? fs
+          .readdirSync(postsDir)
+          .filter((name) => datedPostRe.test(name))
+          .sort()
+          .map((name) => {
+            const [, date, slug] = name.match(datedPostRe)
+            return { name, id: `${date}-${slug}` }
+          })
+      : []
+
+    if (posts.length === 0) {
+      recordFail('newsml: dated posts', 'expected at least one dated post in site/src/pages/blog')
+      return
+    }
+
+    const articlesDir = path.join(newsDataDir, 'articles')
+    const emittedPackages = fs.existsSync(articlesDir) ? fs.readdirSync(articlesDir).sort() : []
+    const expectedIds = posts.map((p) => p.id)
+    const missingFiles = []
+    for (const post of posts) {
+      if (!fs.existsSync(path.join(articlesDir, post.id, 'newsml.xml'))) {
+        missingFiles.push(`articles/${post.id}/newsml.xml`)
+      }
+      if (!fs.existsSync(path.join(articlesDir, post.id, 'body.md'))) {
+        missingFiles.push(`articles/${post.id}/body.md`)
+      }
+    }
+
+    const feedXml = fs.readFileSync(path.join(newsDataDir, 'newsml.xml'), 'utf8')
+    const newsItems = feedXml.match(/<newsItem\b/g) ?? []
+
+    if (
+      JSON.stringify(emittedPackages) === JSON.stringify(expectedIds) &&
+      missingFiles.length === 0 &&
+      newsItems.length === posts.length
+    ) {
+      recordPass('newsml: packages and items', `${posts.length} post(s), ${newsItems.length} <newsItem>`)
+    } else {
+      recordFail(
+        'newsml: packages and items',
+        `packages=${JSON.stringify(emittedPackages)} expected=${JSON.stringify(expectedIds)} missing=${missingFiles.join(',')} newsItems=${newsItems.length}`
+      )
+    }
+
+    // 3. Every canonical equals https://www.metfont.org/blog/<date>-<slug> and matching page exists
+    const canonicals = [...feedXml.matchAll(/<link\s+rel="irel:canonical"\s+href="([^"]+)"/g)].map(
+      (m) => m[1]
+    )
+    const expectedCanonicals = posts.map((p) => `${baseOrigin}/blog/${p.id}`)
+    const missingPages = posts
+      .map((p) => path.join(DIST_DIR, 'blog', p.id, 'index.html'))
+      .filter((p) => !fs.existsSync(p))
+
+    if (
+      JSON.stringify(canonicals.slice().sort()) === JSON.stringify(expectedCanonicals.slice().sort()) &&
+      missingPages.length === 0
+    ) {
+      recordPass('newsml: canonicals and built pages', `${canonicals.length} canonical(s) matched`)
+    } else {
+      recordFail(
+        'newsml: canonicals and built pages',
+        `canonicals=${JSON.stringify(canonicals)} missingPages=${missingPages.map((p) => path.relative(ROOT_DIR, p)).join(',')}`
+      )
+    }
+
+    // 4. Listing page /blog/ is built and links every post, and /news-data/newsml.xml returns 200
+    const feedRes = await fetch(`${baseUrl}/news-data/newsml.xml`)
+    const blogRes = await fetch(`${baseUrl}/blog/`)
+    const blogHtml = await blogRes.text()
+    const unlinkedPosts = posts.filter((p) => !blogHtml.includes(`/blog/${p.id}`))
+
+    if (feedRes.status === 200 && blogRes.status === 200 && unlinkedPosts.length === 0) {
+      recordPass('newsml: /blog/ listing & /news-data/newsml.xml', `200 OK, links ${posts.length} post(s)`)
+    } else {
+      recordFail(
+        'newsml: /blog/ listing & /news-data/newsml.xml',
+        `feed=${feedRes.status} blog=${blogRes.status} unlinked=${unlinkedPosts.map((p) => p.id).join(',')}`
+      )
+    }
+
+    // 5. Re-emitting produces byte-identical output
+    const beforeFiles = walkFiles(newsDataDir).sort()
+    const beforeBytes = new Map(beforeFiles.map((f) => [f, fs.readFileSync(f)]))
+
+    execFileSync('node', ['scripts/emit-newsml.mjs'], { cwd: SITE_DIR, stdio: 'pipe' })
+
+    const afterFiles = walkFiles(newsDataDir).sort()
+    const changed = afterFiles.filter(
+      (f) => !beforeBytes.has(f) || Buffer.compare(beforeBytes.get(f), fs.readFileSync(f)) !== 0
+    )
+
+    if (JSON.stringify(beforeFiles) === JSON.stringify(afterFiles) && changed.length === 0) {
+      recordPass('newsml: deterministic re-emit', `${afterFiles.length} file(s) byte-identical`)
+    } else {
+      recordFail(
+        'newsml: deterministic re-emit',
+        `diff in: ${changed.map((f) => path.relative(ROOT_DIR, f)).join(', ')}`
+      )
+    }
+  } catch (err) {
+    recordFail('newsml: checks', err.message)
+  }
+}
+
 async function main() {
   console.log('Running acceptance tests...\n')
 
@@ -359,6 +492,7 @@ async function main() {
     try {
       await runRouteChecks(baseUrl)
       await runThemeChecks(baseUrl)
+      await runNewsmlChecks(baseUrl)
     } finally {
       await new Promise((resolve) => server.close(resolve))
     }

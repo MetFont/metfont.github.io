@@ -1,0 +1,110 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+interface PostFrontmatter {
+  title: string;
+  date: string | Date;
+  description: string;
+  authors?: string[];
+  draft?: boolean;
+}
+
+interface MarkdownPost {
+  url: string;
+  file: string;
+  frontmatter: PostFrontmatter;
+}
+
+const modules = import.meta.glob<MarkdownPost>('./*.md', { eager: true });
+const DATED_RE = /\/(\d{4}-\d{2}-\d{2})-[^/]+\.md$/;
+
+const posts = Object.entries(modules)
+  .filter(([path, mod]) => DATED_RE.test(path) && !mod.frontmatter.draft)
+  .map(([path, mod]) => {
+    const dateStr = new Date(mod.frontmatter.date).toISOString().slice(0, 10);
+    return {
+      url: mod.url,
+      title: mod.frontmatter.title,
+      description: mod.frontmatter.description,
+      date: dateStr,
+      sortKey: path,
+    };
+  })
+  .sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+---
+
+<BaseLayout
+  title="News | MetFont"
+  description="News and updates from the MetFont open-source meteorological symbol font project."
+  canonicalPath="/blog/"
+>
+  <header class="blog-header">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-3">
+        <img src="/logo-full.svg" alt="MetFont" class="h-7 w-auto block" />
+      </a>
+      <nav class="flex items-center gap-4 text-sm font-medium">
+        <a href="/" class="blog-nav-link">Symbols</a>
+        <a href="/blog/" class="blog-nav-link active">News</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
+    <div class="mb-8">
+      <div class="label-text mb-2">News</div>
+      <h1 class="heading-detail mb-2">MetFont News</h1>
+      <p class="body-text">
+        Updates from MetFont. Also available as a{' '}
+        <a href="/news-data/newsml.xml" class="feed-link">NewsML-G2 feed</a>.
+      </p>
+    </div>
+
+    <div class="space-y-4">
+      {posts.map((post) => (
+        <article class="card-surface p-6">
+          <time datetime={post.date} class="code-text block mb-2">{post.date}</time>
+          <h2 class="heading-section mb-2">
+            <a href={post.url} class="post-title-link">{post.title}</a>
+          </h2>
+          <p class="body-text">{post.description}</p>
+        </article>
+      ))}
+    </div>
+  </main>
+</BaseLayout>
+
+<style>
+  .blog-header {
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .blog-nav-link {
+    color: var(--text-tertiary);
+    transition: color 0.15s;
+  }
+
+  .blog-nav-link:hover {
+    color: var(--text-primary);
+  }
+
+  .blog-nav-link.active {
+    color: var(--accent);
+  }
+
+  .feed-link {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .post-title-link {
+    color: var(--text-primary);
+    transition: color 0.15s;
+  }
+
+  .post-title-link:hover {
+    color: var(--accent);
+  }
+</style>

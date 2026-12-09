@@ -1,0 +1,157 @@
+---
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+  frontmatter: {
+    title: string;
+    date: string | Date;
+    description: string;
+    authors?: string[];
+    author?: string;
+  };
+  url?: string;
+}
+
+const { frontmatter, url } = Astro.props;
+const dateStr = new Date(frontmatter.date).toISOString().slice(0, 10);
+const authors = frontmatter.authors ?? (frontmatter.author ? [frontmatter.author] : []);
+const canonicalPath = url ?? Astro.url.pathname;
+---
+
+<BaseLayout
+  title={`${frontmatter.title} | MetFont`}
+  description={frontmatter.description}
+  canonicalPath={canonicalPath}
+>
+  <header class="blog-header">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-3">
+        <img src="/logo-full.svg" alt="MetFont" class="h-7 w-auto block" />
+      </a>
+      <nav class="flex items-center gap-4 text-sm font-medium">
+        <a href="/" class="blog-nav-link">Symbols</a>
+        <a href="/blog/" class="blog-nav-link active">News</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
+    <div class="mb-6">
+      <a href="/blog/" class="blog-back-link">&larr; All news</a>
+    </div>
+
+    <article class="card-surface p-6 sm:p-10">
+      <header class="mb-8 pb-6 border-b" style="border-color: var(--border-subtle);">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+          <time datetime={dateStr} class="code-text">{dateStr}</time>
+          {authors.length > 0 && (
+            <span class="code-text">&middot; {authors.join(', ')}</span>
+          )}
+        </div>
+        <h1 class="heading-detail mb-3">{frontmatter.title}</h1>
+        <p class="body-text">{frontmatter.description}</p>
+      </header>
+
+      <div class="blog-prose">
+        <slot />
+      </div>
+    </article>
+  </main>
+</BaseLayout>
+
+<style>
+  .blog-header {
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .blog-nav-link {
+    color: var(--text-tertiary);
+    transition: color 0.15s;
+  }
+
+  .blog-nav-link:hover {
+    color: var(--text-primary);
+  }
+
+  .blog-nav-link.active {
+    color: var(--accent);
+  }
+
+  .blog-back-link {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    transition: color 0.15s;
+  }
+
+  .blog-back-link:hover {
+    color: var(--accent);
+  }
+
+  .blog-prose :global(h2) {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-top: 1.75rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .blog-prose :global(h3) {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .blog-prose :global(p) {
+    color: var(--text-secondary);
+    line-height: 1.7;
+    margin-bottom: 1rem;
+  }
+
+  .blog-prose :global(p:last-child) {
+    margin-bottom: 0;
+  }
+
+  .blog-prose :global(a) {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .blog-prose :global(a:hover) {
+    color: var(--accent-hover);
+  }
+
+  .blog-prose :global(code) {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-subtle);
+    padding: 0.125rem 0.375rem;
+    border-radius: 4px;
+    color: var(--text-primary);
+  }
+
+  .blog-prose :global(ul),
+  .blog-prose :global(ol) {
+    color: var(--text-secondary);
+    padding-left: 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .blog-prose :global(ul) {
+    list-style-type: disc;
+  }
+
+  .blog-prose :global(ol) {
+    list-style-type: decimal;
+  }
+
+  .blog-prose :global(li) {
+    margin-bottom: 0.375rem;
+    line-height: 1.6;
+  }
+</style>
