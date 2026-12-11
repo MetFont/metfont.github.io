@@ -482,6 +482,161 @@ async function runNewsmlChecks(baseUrl) {
   }
 }
 
+async function runLaunchPostPolicyChecks(baseUrl) {
+  const postsDir = path.join(SITE_DIR, 'src', 'pages', 'blog')
+  const builtBlogDir = path.join(DIST_DIR, 'blog')
+  const feedPath = path.join(DIST_DIR, 'news-data', 'newsml.xml')
+  const launchPostSlug = '2026-12-09-introducing-metfont'
+  const launchPostTitle =
+    'MetFont: the WMO and ICAO meteorological symbols as an open-source font'
+  const forbiddenNetworkRe =
+    /\b(?:joins|publishes|launches)\b[^.<\n]*\bNewsML-G2\s+feed\b|\bjoins\s+the\s+(?:Ribose\s+)?news\s+network\b/i
+  const forbiddenToolchainRe = /toolchain\s+for\s+building\s+and\s+maintaining\s+fonts/i
+
+  // a. Internal network-membership post is gone from source, built pages, and feed
+  try {
+    const violations = []
+
+    const sourceFiles = fs.existsSync(postsDir) ? walkFiles(postsDir) : []
+    for (const file of sourceFiles) {
+      const rel = path.relative(ROOT_DIR, file)
+      if (/newsmlg2-feed/i.test(path.basename(file))) {
+        violations.push(`forbidden source file ${rel}`)
+      }
+      const content = fs.readFileSync(file, 'utf8')
+      if (forbiddenNetworkRe.test(content)) {
+        violations.push(`network-membership text in ${rel}`)
+      }
+    }
+
+    const builtFiles = fs.existsSync(builtBlogDir) ? walkFiles(builtBlogDir, '.html') : []
+    for (const file of builtFiles) {
+      const rel = path.relative(ROOT_DIR, file)
+      if (/newsmlg2-feed/i.test(rel)) {
+        violations.push(`forbidden built page ${rel}`)
+      }
+      const text = htmlToText(fs.readFileSync(file, 'utf8'))
+      if (forbiddenNetworkRe.test(text)) {
+        violations.push(`network-membership text in ${rel}`)
+      }
+    }
+
+    const feedXml = fs.existsSync(feedPath) ? fs.readFileSync(feedPath, 'utf8') : ''
+    if (/newsmlg2-feed/i.test(feedXml) || forbiddenNetworkRe.test(feedXml)) {
+      violations.push(`network-membership item in ${path.relative(ROOT_DIR, feedPath)}`)
+    }
+
+    if (violations.length === 0) {
+      recordPass(
+        'policy: no internal network-membership post',
+        'absent from site/src/pages/blog, built blog pages, and dist/news-data/newsml.xml'
+      )
+    } else {
+      recordFail('policy: no internal network-membership post', violations.join('; '))
+    }
+  } catch (err) {
+    recordFail('policy: no internal network-membership post', err.message)
+  }
+
+  // b. Feed's headline item is the product launch post
+  try {
+    const feedRes = await fetch(`${baseUrl}/news-data/newsml.xml`)
+    const feedXml = await feedRes.text()
+    const firstItemMatch = feedXml.match(/<newsItem\b[\s\S]*?<\/newsItem>/)
+    const firstItem = firstItemMatch ? firstItemMatch[0] : ''
+    const headlineMatch = firstItem.match(/<headline>([\s\S]*?)<\/headline>/)
+    const canonicalMatch = firstItem.match(/<link\s+rel="irel:canonical"\s+href="([^"]+)"/)
+    const headline = headlineMatch ? headlineMatch[1].trim() : ''
+    const canonical = canonicalMatch ? canonicalMatch[1].trim() : ''
+
+    if (
+      feedRes.status === 200 &&
+      headline === launchPostTitle &&
+      canonical.endsWith(`/blog/${launchPostSlug}`)
+    ) {
+      recordPass('policy: feed headline item is product launch post', `"${headline}"`)
+    } else {
+      recordFail(
+        'policy: feed headline item is product launch post',
+        `status=${feedRes.status} headline=${JSON.stringify(headline)} canonical=${JSON.stringify(canonical)}`
+      )
+    }
+  } catch (err) {
+    recordFail('policy: feed headline item is product launch post', err.message)
+  }
+
+  // c. /blog listing shows real content (launch post renders)
+  try {
+    const blogRes = await fetch(`${baseUrl}/blog/`)
+    const blogHtml = await blogRes.text()
+    const blogText = htmlToText(blogHtml)
+
+    if (
+      blogRes.status === 200 &&
+      blogText.includes(launchPostTitle) &&
+      blogText.includes('2026-12-09') &&
+      blogText.includes('541 WMO and ICAO meteorological symbols')
+    ) {
+      recordPass('policy: /blog/ renders product launch post', `200, "${launchPostTitle}"`)
+    } else {
+      recordFail(
+        'policy: /blog/ renders product launch post',
+        `status=${blogRes.status} missing launch post summary on /blog/`
+      )
+    }
+  } catch (err) {
+    recordFail('policy: /blog/ renders product launch post', err.message)
+  }
+
+  // d. Launch post carries corrected facts and omits wrong toolchain description
+  try {
+    const postRes = await fetch(`${baseUrl}/blog/${launchPostSlug}/`)
+    const postHtml = await postRes.text()
+    const postText = htmlToText(postHtml)
+    const postSource = fs.readFileSync(path.join(postsDir, `${launchPostSlug}.md`), 'utf8')
+    const feedXml = fs.existsSync(feedPath) ? fs.readFileSync(feedPath, 'utf8') : ''
+
+    const requiredFacts = [
+      '541 WMO and ICAO meteorological symbols',
+      'SYNOP',
+      'METAR',
+      'TAF',
+      'SIGWX',
+      'marine weather reporting',
+      'OGC MetOcean Domain Working Group',
+      'CC BY 3.0',
+    ]
+
+    const missingInPage = requiredFacts.filter((fact) => !postText.includes(fact))
+    const missingInSource = requiredFacts.filter((fact) => !postSource.includes(fact))
+    const hasWrongDesc =
+      forbiddenToolchainRe.test(postText) ||
+      forbiddenToolchainRe.test(postSource) ||
+      forbiddenToolchainRe.test(feedXml)
+
+    if (
+      postRes.status === 200 &&
+      missingInPage.length === 0 &&
+      missingInSource.length === 0 &&
+      !hasWrongDesc
+    ) {
+      recordPass(
+        'policy: launch post carries corrected product facts',
+        `${requiredFacts.length}/${requiredFacts.length} facts present, wrong description absent`
+      )
+    } else {
+      const reasons = []
+      if (postRes.status !== 200) reasons.push(`status=${postRes.status}`)
+      if (missingInPage.length > 0) reasons.push(`missing in rendered page: ${missingInPage.join(', ')}`)
+      if (missingInSource.length > 0) reasons.push(`missing in source: ${missingInSource.join(', ')}`)
+      if (hasWrongDesc) reasons.push('found forbidden "toolchain for building and maintaining fonts" text')
+      recordFail('policy: launch post carries corrected product facts', reasons.join('; '))
+    }
+  } catch (err) {
+    recordFail('policy: launch post carries corrected product facts', err.message)
+  }
+}
+
 async function main() {
   console.log('Running acceptance tests...\n')
 
@@ -493,6 +648,7 @@ async function main() {
       await runRouteChecks(baseUrl)
       await runThemeChecks(baseUrl)
       await runNewsmlChecks(baseUrl)
+      await runLaunchPostPolicyChecks(baseUrl)
     } finally {
       await new Promise((resolve) => server.close(resolve))
     }
