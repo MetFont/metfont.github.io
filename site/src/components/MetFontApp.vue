@@ -327,6 +327,12 @@ onUnmounted(() => {
             </a>
           </div>
           <div class="flex items-center gap-4">
+            <a href="/privacy/" class="footer-ribose-link">
+              Privacy
+            </a>
+            <a href="/terms/" class="footer-ribose-link">
+              Terms
+            </a>
             <a href="https://github.com/MetFont/metfont" target="_blank" rel="noopener noreferrer" class="footer-ribose-link">
               GitHub
             </a>

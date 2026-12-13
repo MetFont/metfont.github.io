@@ -1,0 +1,61 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Terms of Service | MetFont"
+  description="Terms of service for the MetFont website."
+  canonicalPath="/terms/"
+>
+  <header class="blog-header">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-3">
+        <img src="/logo-full.svg" alt="MetFont" class="h-7 w-auto block" />
+      </a>
+      <nav class="flex items-center gap-4 text-sm font-medium">
+        <a href="/" class="blog-nav-link">Symbols</a>
+        <a href="/blog/" class="blog-nav-link">News</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
+    <div class="mb-8">
+      <h1 class="heading-detail mb-2">Terms of Service</h1>
+    </div>
+
+    <article class="card-surface p-6">
+      <p class="body-text">
+        Your use of this website is governed by the Ribose Terms of Service,
+        available at
+        <a href="https://www.ribose.com/tos" class="feed-link">https://www.ribose.com/tos</a>.
+      </p>
+      <p class="body-text">
+        The content of this website is available under the license stated in the
+        site footer and in this site's repository.
+      </p>
+    </article>
+  </main>
+</BaseLayout>
+
+<style>
+  .blog-header {
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .blog-nav-link {
+    color: var(--text-tertiary);
+    transition: color 0.15s;
+  }
+
+  .blog-nav-link:hover {
+    color: var(--text-primary);
+  }
+
+  .feed-link {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>
