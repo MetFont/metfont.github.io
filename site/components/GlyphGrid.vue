@@ -48,9 +48,9 @@ function isInCompare(glyph) {
         />
       </div>
     </div>
-    <footer class="section-footer">
+    <div class="section-footer">
       <p class="footer-humor">The fog cleared, the symbols remain.</p>
-    </footer>
+    </div>
   </main>
 </template>
 

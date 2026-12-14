@@ -114,9 +114,9 @@ const ALLOCATED_RANGES = [
         </div>
       </section>
     </div>
-    <footer class="section-footer">
+    <div class="section-footer">
       <p class="footer-humor">Every cloud has a silver lining — look at our symbols.</p>
-    </footer>
+    </div>
   </main>
 </template>
 
