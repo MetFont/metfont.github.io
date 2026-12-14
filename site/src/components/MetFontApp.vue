@@ -311,7 +311,7 @@ onUnmounted(() => {
         <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
           <div class="flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
             <p class="text-sm" style="color: var(--text-tertiary)">
-              &copy; {{ new Date().getFullYear() }} Ribose. CC BY 3.0.
+              &copy; {{ new Date().getFullYear() }} Ribose.
             </p>
             <span class="hidden sm:inline" style="color: var(--border-default)">|</span>
             <a
@@ -320,10 +320,19 @@ onUnmounted(() => {
               rel="noopener noreferrer"
               class="footer-ribose-link"
             >
-              A Ribose project
+              An open source project of Ribose
               <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
               </svg>
+            </a>
+            <span class="hidden sm:inline" style="color: var(--border-default)">|</span>
+            <a
+              href="https://creativecommons.org/licenses/by/4.0/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="footer-ribose-link"
+            >
+              CC BY 4.0
             </a>
           </div>
           <div class="flex items-center gap-4">
