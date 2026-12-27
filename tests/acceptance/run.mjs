@@ -422,11 +422,12 @@ async function runNewsmlChecks(baseUrl) {
       )
     }
 
-    // 3. Every canonical equals https://www.metfont.org/blog/<date>-<slug> and matching page exists
+    // 3. Every canonical equals https://www.metfont.org/blog/<date>-<slug>/ (the
+    //    page's final URL, no redirect) and matching page exists
     const canonicals = [...feedXml.matchAll(/<link\s+rel="irel:canonical"\s+href="([^"]+)"/g)].map(
       (m) => m[1]
     )
-    const expectedCanonicals = posts.map((p) => `${baseOrigin}/blog/${p.id}`)
+    const expectedCanonicals = posts.map((p) => `${baseOrigin}/blog/${p.id}/`)
     const missingPages = posts
       .map((p) => path.join(DIST_DIR, 'blog', p.id, 'index.html'))
       .filter((p) => !fs.existsSync(p))
@@ -552,7 +553,7 @@ async function runLaunchPostPolicyChecks(baseUrl) {
     if (
       feedRes.status === 200 &&
       headline === launchPostTitle &&
-      canonical.endsWith(`/blog/${launchPostSlug}`)
+      canonical.endsWith(`/blog/${launchPostSlug}/`)
     ) {
       recordPass('policy: feed headline item is product launch post', `"${headline}"`)
     } else {
